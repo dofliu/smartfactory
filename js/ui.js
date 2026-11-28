@@ -329,7 +329,12 @@ function showData(rep){
   openModal(html,'wide',true);
   $('#mX').onclick=()=>{closeModal();if(rep)showReport(rep)};
   const bk=$('#dBack');if(bk)bk.onclick=()=>showReport(rep);
-  $('#dDl').onclick=()=>{try{const b=new Blob(['﻿'+csvText()],{type:'text/csv'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`smartfactory-${LV.id}-${dateLabel(S.turn)}.csv`;document.body.appendChild(a);a.click();a.remove();toast($t`已下載 CSV`,'good')}catch(e){toast($t`這個環境不能下載，請改用「複製 CSV」`,'bad')}};
+  $('#dDl').onclick=async()=>{
+    const name=`smartfactory-${LV.id}-${dateLabel(S.turn)}.csv`,data='\ufeff'+csvText();
+    // 在 claude.ai 上由 downloads 能力讓使用者確認存檔；本機或 GitHub Pages 用一般下載連結
+    const dl=window.claude&&window.claude.use?await window.claude.use('downloads').catch(()=>null):null;
+    if(dl){try{await dl.save({filename:name,data});toast($t`已下載 CSV`,'good')}catch(e){if(e&&e.code!=='declined')toast($t`這個環境不能下載，請改用「複製 CSV」`,'bad')}return}
+    try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();a.remove();toast($t`已下載 CSV`,'good')}catch(e){toast($t`這個環境不能下載，請改用「複製 CSV」`,'bad')}};
   $('#dCopy').onclick=async()=>{try{await navigator.clipboard.writeText(csvText());toast($t`已複製，可以貼到 Excel 或試算表`,'good')}catch(e){const ta=document.createElement('textarea');ta.value=csvText();document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();toast($t`已複製，可以貼到 Excel 或試算表`,'good')}};
 }
 function showMarket(){
