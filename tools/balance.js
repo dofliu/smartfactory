@@ -2,7 +2,7 @@
 // 用法：node tools/balance.js [關卡,逗號分隔|all] [種子數=4] [策略=good,naive]
 const {chromium}=require('playwright');const path=require('path');const fs=require('fs');
 const lv=(process.argv[2]||'all'),nSeeds=+(process.argv[3]||4),styles=(process.argv[4]||'good,naive').split(',');
-const ALL=['blackbox','network'];
+const ALL=['blackbox','network','edge','quality','bottleneck','ai','secure'];
 const levels=lv==='all'?ALL:lv.split(',');
 (async()=>{
   const b=await chromium.launch();
