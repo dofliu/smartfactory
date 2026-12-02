@@ -16,7 +16,7 @@ function network(){
   for(let g=0;g<6;g++){ // 補閘道器：還沒被涵蓋、或閘道器超載的機台
     reindex();const lost=MACHS.filter(o=>sensList(o).length&&(!linkOf(o)||(NET.loss.get(NET.asg.get(o))||0)>0));
     if(!lost.length)break;const o=lost[0],srv=facsOf('srv')[0];
-    const t=near(o.i,o.j+1,t=>Math.hypot(t.i-o.i,t.j-o.j)<=3&&(!srv||Math.hypot(t.i-srv.i,t.j-srv.j)<=FAC.srv.range));if(!t||!build('gw',t,true))break;
+    const t=near(o.i,o.j+1,t=>Math.hypot(t.i-o.i,t.j-o.j)<=3&&(!srv||Math.hypot(t.i-srv.i,t.j-srv.j)<=FAC.srv.range));if(!t||!build(feat('cloud')&&lvFacs().includes('egw')?'egw':'gw',t,true))break;
   }
   reindex();
 }
@@ -24,23 +24,39 @@ BOT.turn=function(style){
   const L=lineCapacity();
   if(style==='good'){
     S.policy=2;
-    for(const o of MACHS)for(const k of['cnt','vib'])if(!o.sens[k]&&S.cash>SENS[k].cash+2)build(k,tile(o.i,o.j),true);
+    // 各關的重點做法
+    if(feat('cloud')){
+      if(facsOf('gw').length&&S.cash>12){for(const g of facsOf('gw'))doBulldozeQuiet(g)}
+      reindex();if(NET.delivered>NET.store){if(S.cash>14&&facsOf('srv').length<2){const s0=facsOf('srv')[0];const t=near(s0.i+3,s0.j);if(t)build('srv',t,true)}else S.cloud=true}else S.cloud=NET.delivered>NET.store;
+    }
+    if(feat('dq')){if(!facsOf('ntp').length&&S.cash>5){const t=near(N/2,N/2);if(t)build('ntp',t,true)}S.clean=true;S.calPlan=true;if(S.turn===0)for(const o of MACHS)o.calib=true}
+    // 第 5 關：先擴充瓶頸站，再只改善瓶頸站的機台（換線、小停機）
+    if(feat('setup')){const Lb=lineCapacity();
+      if(Lb.bn&&Lb.cap<S.demand*.98&&S.cash>MACH[KIND[Lb.bn]].cash+3&&crewBusy()<S.crews)addMachine(Lb.bn);
+      for(const o of MACHS){if(MACH[o.kind].stage!==lineCapacity().bn)continue;if(seen(o,'cnt')&&o.setup>.008&&!o.smed&&S.cash>3)o.smed=true}}
+    if(feat('ai')){const A=S.ai;if(A.samples>=30&&A.fails>=3&&(!A.trained||(A.samples>A.lastTrain*2))&&S.cash>6){market('train');A.lastTrain=A.samples}A.sens=1}
+    if(feat('sec')){S.backup=true;
+      for(let k=0;k<4&&fwCoverage()<1&&S.cash>8;k++){const f=FACS.find(f=>['gw','egw','srv'].includes(f.kind)&&!fwProt(f));if(!f)break;const t=near(f.i,f.j+1);if(!t||!build('fw',t,true))break;reindex()}
+      if(!facsOf('mes').length&&S.cash>16){const s0=facsOf('srv')[0];const t=s0&&near(s0.i,s0.j+2);if(t)build('mes',t,true)}}
+    for(const o of MACHS)for(const k of(feat('setup')?['cnt']:['cnt','vib']))if(!o.sens[k]&&S.cash>SENS[k].cash+2)build(k,tile(o.i,o.j),true);
     if(S.cash>7.5)network();
     if(LV.sampling)for(const o of MACHS){const g=NET.asg.get(o);if(g&&(NET.load.get(g)||0)>FAC.gw.cap)o.samp=0}
     reindex();
-    for(const o of MACHS){if(o.state!=='run')continue;if(seen(o,'cnt')&&o.perfLoss>.08&&!o.tune)o.tune=true;if(seen(o,'temp')&&o.qualLoss>.03&&!o.opt)o.opt=true}
+    const bnS=feat('setup')?lineCapacity().bn:null;
+    for(const o of MACHS){if(o.state!=='run')continue;if(bnS&&MACH[o.kind].stage!==bnS)continue;if(seen(o,'cnt')&&o.perfLoss>.08&&!o.tune)o.tune=true;if(seen(o,'temp')&&o.qualLoss>.03&&!o.opt)o.opt=true}
     const L2=lineCapacity();
-    if(L2.bn&&L2.cap<S.demand*.98&&S.cash>MACH[KIND[L2.bn]].cash+2&&crewBusy()<S.crews)addMachine(L2.bn);
+    if(!feat('setup')&&L2.bn&&L2.cap<S.demand*.98&&S.cash>MACH[KIND[L2.bn]].cash+2&&crewBusy()<S.crews)addMachine(L2.bn);
     const jobs=MACHS.filter(o=>o.tune||o.opt||o.state==='fault').length+crewBusy();if(jobs>S.crews&&S.crews<5&&S.cash>4)market('hire');
     if(S.spares<2&&S.cash>4)market('sp1');
-    for(const o of MACHS)if(!o.sens.temp&&S.cash>8)build('temp',tile(o.i,o.j),true);
-    if(!MACHS.some(o=>MACH[o.kind].aoi)&&lvMachs().includes('aoi')&&S.cash>16&&crewBusy()<S.crews)addMachine('qc');
+    if(!feat('setup'))for(const o of MACHS)if(!o.sens.temp&&S.cash>8)build('temp',tile(o.i,o.j),true);
+    if(!feat('setup')&&!MACHS.some(o=>MACH[o.kind].aoi)&&lvMachs().includes('aoi')&&S.cash>16&&crewBusy()<S.crews)addMachine('qc');
   }else{
     if(L.bn&&L.cap<S.demand&&S.cash>MACH[KIND[L.bn]].cash+2&&crewBusy()<S.crews)addMachine(L.bn);
     if(S.spares<1&&S.cash>3)market('sp1');
   }
   reindex();
 };
+function doBulldozeQuiet(o){S.objs=S.objs.filter(x=>x!==o);S.cash+=FAC[o.kind].cash*.3}
 BOT.run=function(levelId,style,seed){
   let a=seed;window.__grand=function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
   window.toast=()=>{};window.__noCine=true;
@@ -49,7 +65,8 @@ BOT.run=function(levelId,style,seed){
   for(let turn=0;turn<(LV.turns||12)&&!S.over;turn++){
     BOT.turn(style);
     endTurn();
-    const ch=[...document.querySelectorAll('.choice')];if(ch.length)ch[style==='good'&&ch.length>1?1:0].click();
+    const ch=[...document.querySelectorAll('.choice')];
+    if(ch.length){let k=style==='good'&&ch.length>1?1:0;if(style==='good'){const i=ch.findIndex(c=>/訓練/.test(c.textContent));if(i>=0)k=i}ch[k].click()}
     const go=document.querySelector('#rGo');if(go)go.click();
     closeModal();
     const h=S.hist[S.hist.length-1];log.push([h.l,h.good,+(h.oee*100).toFixed(1),Math.round(h.cov*100),h.loss==null?null:+(h.loss*100).toFixed(1),+S.cash.toFixed(1),h.bn]);

@@ -53,9 +53,17 @@ const SAMPLE=[
 const FAC={
   gw:{name:$t`IoT 閘道器`,icon:'i-gw',cash:1.2,up:.05,range:4.5,cap:12,desc:$t`收集 4.5 格內機台的感測數據，每月頻寬 12 GB；超過的數據會遺失。要在機房 10 格內才連得上網路。`},
   srv:{name:$t`機房・邊緣伺服器`,icon:'i-srv',cash:6,up:.3,range:10,desc:$t`工廠的數據中心：儲存數據、跑看板。10 格內的閘道器可以接上。`},
+  egw:{name:$t`邊緣閘道器`,icon:'i-chip',cash:3.5,up:.1,range:4.5,cap:12,edge:true,desc:$t`和 IoT 閘道器一樣收集 4.5 格內的數據，但先在現場做特徵擷取：振動波形只上傳特徵值（資料量 ×0.2）、溫度 ×0.5，計數不變。要在機房 10 格內。`},
+  ntp:{name:$t`時間同步伺服器`,icon:'i-clock',cash:2,up:.05,desc:$t`讓所有感測器與閘道器的時鐘一致（NTP／PTP）。沒有它，不同機台的數據時間對不起來，數據品質下降。`},
+  fw:{name:$t`工控防火牆`,icon:'i-shield',cash:4,up:.15,range:7,desc:$t`網路分段：7 格內的閘道器、邊緣閘道器與機房受到保護，勒索軟體無法從辦公網路擴散進來。`},
+  mes:{name:$t`製造執行系統 MES`,icon:'i-mes',cash:8,up:.4,desc:$t`把訂單、排程與機台數據串起來：排程最佳化讓所有機台效能 +4%，客戶稽核時隨時交得出生產履歷。要在機房 10 格內。`},
   ware:{name:$t`備品倉`,icon:'i-ware',cash:2,up:.1,desc:$t`備品庫容 +10 件。`},
   road:{name:$t`物流走道`,icon:'i-road',cash:.1,up:0,desc:$t`堆高機與物料車通行。機台 1 格內沒有走道時，物料要人工搬運，效能 −15%。`},
 };
+// 第 3 關起：每座機房每月可儲存的資料量、雲端儲存費（百萬元/GB）、邊緣閘道器的壓縮比
+const SRV_STORE=20, CLOUD_GB=.05, EDGE_COMP={cnt:1,vib:.2,temp:.5};
+// 第 6 關：預知保養模型的警報靈敏度（門檻越低越敏感：誤報多、漏報少）
+const AI_SENS=[{name:$t`保守`,thr:.3,desc:$t`只在很確定時警報：誤報少，但容易漏掉故障`},{name:$t`平衡`,thr:.17,desc:$t`誤報與漏報取得平衡`},{name:$t`敏感`,thr:.09,desc:$t`有一點跡象就警報：很少漏掉，但常常白做保養`}];
 // 維護策略
 const POLICY=[
   {name:$t`事後維修`,cost:.6,desc:$t`壞了才修：保養費最低，但故障停機最多`},

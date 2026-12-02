@@ -1,6 +1,6 @@
 // 智慧工廠 — 測試關卡工具
 'use strict';
-const SBX_EVENTS=[['rush',$t`急單`],['bearing',$t`軸承異常`],['netdown',$t`網路中斷`],['sensorFail',$t`感測器故障`],['shortage',$t`原料缺貨`],['defect',$t`批次不良`],['audit',$t`客戶稽核`],['orderUp',$t`訂單成長`],['matUp',$t`原料漲價`],['quiet',$t`平穩`]];
+const SBX_EVENTS=[['rush',$t`急單`],['bearing',$t`軸承異常`],['netdown',$t`網路中斷`],['sensorFail',$t`感測器故障`],['shortage',$t`原料缺貨`],['defect',$t`批次不良`],['audit',$t`客戶稽核`],['orderUp',$t`訂單成長`],['matUp',$t`原料漲價`],['cloudDown',$t`雲端中斷`],['driftSpike',$t`感測器老化`],['mixUp',$t`多樣少量`],['phishing',$t`釣魚郵件`],['ransomware',$t`勒索軟體`],['quiet',$t`平穩`]];
 function sbxRefresh(){reindex();buildCache();rebuildDrawables();updateHUD();save()}
 // 一鍵建立一條示範產線：每一站兩台機台，全部裝上感測器，加上閘道器與機房
 function sbxLine(){

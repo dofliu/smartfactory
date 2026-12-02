@@ -267,8 +267,9 @@ function drawMachine(c,x,y,kind,o){
 // ---------- 設施 ----------
 function drawFac(c,x,y,kind,o){
   c.save();c.translate(x,y);shadowEl(c,2,2,22,9,.16);
-  if(kind==='gw'){
+  if(kind==='gw'||kind==='egw'){
     const up=!o||(NET&&NET.up.get(o));
+    if(kind==='egw'){box(c,.18,.12,.3,.26,7,0,'#2f8f6a','#3cb47e','#24704f');const p=P3(.18,.25,4);c.fillStyle='#bfffe0';for(let k=0;k<3;k++)c.fillRect(p[0]-4+k*3,p[1]-1.5,1.6,1.6)}
     box(c,0,0,.1,.1,18,0,'#8e9aa0','#a8b3b8','#7f8a8f');
     box(c,0,0,.32,.2,9,14,'#f4f7f8','#ffffff','#d6dde0');
     for(const dx of[-.1,.1]){const p=P3(dx,0,23),q=P3(dx,0,31);c.strokeStyle='#3a4a56';c.lineWidth=1.2;c.beginPath();c.moveTo(p[0],p[1]);c.lineTo(q[0],q[1]);c.stroke()}
@@ -283,6 +284,18 @@ function drawFac(c,x,y,kind,o){
     box(c,.33,.12,.05,.05,14,4,'#59646a','#6d787e','#4a5358');
     const s=[P3(.2,.18,30),P3(.46,.18,30),P3(.46,.18,18),P3(.2,.18,18)];poly(c,s,'#16242b');
     for(let k=0;k<5;k++){const h=(.3+.6*Math.abs(Math.sin(time*.8+k*1.3)))*9,p=P3(.24+k*.045,.18,19);c.fillStyle=k===4?'#f2c230':'#3cc8e6';c.fillRect(p[0]-1,p[1]-h,1.8,h)}
+  }else if(kind==='ntp'){
+    box(c,0,0,.36,.3,22,0,'#e4eaed','#f4f7f8','#c9d3d8');
+    const q=P3(-.0,.15,16);c.fillStyle='#fff';c.beginPath();c.ellipse(q[0],q[1],5,4.2,0,0,6.283);c.fill();c.strokeStyle=OL;c.lineWidth=.8;c.stroke();
+    const a=time*1.5;c.strokeStyle='#d9483b';c.lineWidth=1;c.beginPath();c.moveTo(q[0],q[1]);c.lineTo(q[0]+Math.cos(a)*3.6,q[1]+Math.sin(a)*3);c.stroke();c.strokeStyle='#2b3a44';c.beginPath();c.moveTo(q[0],q[1]);c.lineTo(q[0],q[1]-3);c.stroke();
+  }else if(kind==='fw'){
+    box(c,0,0,.42,.36,20,0,'#c0392b','#d9483b','#a8362c');
+    for(let r=0;r<4;r++)for(let k=0;k<2;k++)faceQuad(c,'L',0,0,.42,.36,.08+k*.45+(r%2)*.2,.38+k*.45+(r%2)*.2>1?1:.38+k*.45+(r%2)*.2,3+r*4.2,6.5+r*4.2,'#e8604f');
+    const q=P3(0,0,27);c.fillStyle='#f2c230';c.beginPath();c.moveTo(q[0],q[1]-7);c.lineTo(q[0]+6,q[1]-4);c.lineTo(q[0]+5,q[1]+2);c.lineTo(q[0],q[1]+5);c.lineTo(q[0]-5,q[1]+2);c.lineTo(q[0]-6,q[1]-4);c.closePath();c.fill();c.strokeStyle=OL;c.lineWidth=.9;c.stroke();
+  }else if(kind==='mes'){
+    box(c,0,.05,.8,.4,8,0,'#59646a','#6d787e','#4a5358');
+    for(const a of[-.22,.08,.36]){const s=[P3(a-.12,.02,20),P3(a+.12,.02,20),P3(a+.12,.02,10),P3(a-.12,.02,10)];poly(c,s,'#16242b');
+      for(let k=0;k<3;k++){const h=(.3+.6*Math.abs(Math.sin(time*.9+k+a*9)))*6,p=P3(a-.07+k*.07,.02,11);c.fillStyle=['#3cc8e6','#7fe3a8','#f2c230'][k];c.fillRect(p[0]-1,p[1]-h,1.8,h)}}
   }else if(kind==='ware'){
     for(const a of[-.22,.18]){box(c,a,0,.24,.7,20,0,null,'#c96f2a','#a85a20');
       for(let z=1;z<20;z+=6.5){box(c,a,0,.26,.72,1,z,'#e07b30','#e07b30','#b8621f');for(const b of[-.2,.12])box(c,a,b,.18,.22,4.5,z+1,'#d8a66a','#e6b97e','#b88a50')}}
@@ -299,7 +312,7 @@ function frame(ts){
 const RM=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function update(dt){
   for(let k=floats.length-1;k>=0;k--){floats[k].t+=dt;if(floats[k].t>1.8)floats.splice(k,1)}
-  fxUpdate(dt);cineUpdate(dt);audioUpdate();if(TUT.on)tutUpdate();
+  fxUpdate(dt);cineUpdate(dt);plcUpdate(dt);pidUpdate(dt);audioUpdate();if(TUT.on)tutUpdate();
 }
 function render(){
   const c=ctx;
@@ -311,6 +324,7 @@ function render(){
   c.drawImage(cache.cv,cache.x0,cache.y0,cache.w,cache.h);
   drawOverlays(c);
   drawObjects(c);
+  drawRig(c);drawPlant(c);
   drawGhost(c);
   drawPackets(c);
   drawBirds(c);
@@ -347,10 +361,11 @@ function drawOverlays(c){
   }
   for(const p of S.parcels)if(p.owned)parcelOutline(c,p,overlay==='land'?'rgba(255,205,80,.95)':'rgba(255,255,255,.55)',overlay==='land'?2:1.1,overlay==='land'?null:[6,5]);
   if(preview&&preview.tool==='buy'&&preview.chk.p)parcelOutline(c,preview.chk.p,'rgba(255,205,80,1)',2.4,[7,5]);
-  const netOn=overlay==='net'||tool==='gw'||tool==='srv'||!!SENS[tool];
+  const netOn=overlay==='net'||tool==='gw'||tool==='egw'||tool==='srv'||tool==='fw'||!!SENS[tool];
   if(netOn){
     for(const s of facsOf('srv')){groundCircle(c,s.i+.5,s.j+.5,FAC.srv.range,1);c.fillStyle='rgba(120,255,170,.06)';c.fill();c.strokeStyle='rgba(120,255,170,.7)';c.lineWidth=1.2/cam.z;c.setLineDash([8/cam.z,5/cam.z]);c.stroke();c.setLineDash([])}
-    for(const g of facsOf('gw')){const up=NET.up.get(g);groundCircle(c,g.i+.5,g.j+.5,FAC.gw.range,1);c.fillStyle=up?'rgba(108,207,226,.13)':'rgba(255,110,90,.1)';c.fill();c.strokeStyle=up?'rgba(108,207,226,.9)':'rgba(255,110,90,.9)';c.lineWidth=1.4/cam.z;c.setLineDash([6/cam.z,4/cam.z]);c.stroke();c.setLineDash([]);
+    for(const w of facsOf('fw')){groundCircle(c,w.i+.5,w.j+.5,FAC.fw.range,1);c.fillStyle='rgba(255,110,90,.07)';c.fill();c.strokeStyle='rgba(255,140,110,.9)';c.lineWidth=1.6/cam.z;c.setLineDash([10/cam.z,5/cam.z]);c.stroke();c.setLineDash([])}
+    for(const g of gwsAll()){const up=NET.up.get(g);groundCircle(c,g.i+.5,g.j+.5,FAC.gw.range,1);c.fillStyle=up?'rgba(108,207,226,.13)':'rgba(255,110,90,.1)';c.fill();c.strokeStyle=up?'rgba(108,207,226,.9)':'rgba(255,110,90,.9)';c.lineWidth=1.4/cam.z;c.setLineDash([6/cam.z,4/cam.z]);c.stroke();c.setLineDash([]);
       for(const s of facsOf('srv'))if(Math.hypot(s.i-g.i,s.j-g.j)<=FAC.srv.range){const a=iso(g.i+.5,g.j+.5,1),b=iso(s.i+.5,s.j+.5,1);c.strokeStyle='rgba(120,255,170,.8)';c.lineWidth=2/cam.z;c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke()}}
     for(const o of MACHS)netLines(c,o,.85);
   }
@@ -379,7 +394,9 @@ function drawOverlays(c){
 function drawOverlayLabels(c){
   if(overlay==='land')for(const p of S.parcels){const cx=p.px*PS+PS/2,cy=p.py*PS+PS/2,s=iso(cx,cy,2.5);
     labelChip(c,s[0],s[1],p.owned?$t`${parcelName(p)} · 已承租`:`${parcelName(p)} · ${parcelPrice(p)}M`,p.owned?'rgba(255,197,65,.95)':'rgba(12,25,33,.86)',p.owned?'#2f2100':'#fff')}
-  if(overlay==='net')for(const g of facsOf('gw')){const L=NET.load.get(g)||0,p=iso(g.i+.5,g.j+.5,4);labelChip(c,p[0],p[1],NET.up.get(g)?`${fmt(L,1)} / ${FAC.gw.cap} GB`:$t`未連上機房`,!NET.up.get(g)||L>FAC.gw.cap?'rgba(255,102,86,.95)':'rgba(12,25,33,.86)','#fff')}
+  if(overlay==='net'){for(const g of gwsAll()){const L=NET.load.get(g)||0,p=iso(g.i+.5,g.j+.5,4);labelChip(c,p[0],p[1],NET.up.get(g)?`${fmt(L,1)} / ${FAC[g.kind].cap} GB`:$t`未連上機房`,!NET.up.get(g)||L>FAC[g.kind].cap?'rgba(255,102,86,.95)':'rgba(12,25,33,.86)','#fff')}
+    if(feat('cloud'))for(const s of facsOf('srv')){const p=iso(s.i+.5,s.j+.5,4.6),n=facsOf('srv').length,L=NET.delivered/n;labelChip(c,p[0],p[1],$t`儲存 ${fmt(L,1)} / ${SRV_STORE} GB${S.cloud&&L>SRV_STORE?' → ☁':''}`,L>SRV_STORE&&!S.cloud?'rgba(255,102,86,.95)':'rgba(30,90,120,.92)','#fff')}
+    if(feat('sec'))for(const f of FACS.filter(f=>['gw','egw','srv'].includes(f.kind)&&!fwProt(f))){const p=iso(f.i+.5,f.j+.5,5.4);labelChip(c,p[0],p[1],$t`⚠ 無防護`,'rgba(217,72,59,.95)','#fff')}}
   if(overlay==='data')for(const o of MACHS){if(o.state==='build')continue;const p=iso(o.i+.5,o.j+.5,3.4);
     labelChip(c,p[0],p[1],seen(o,'cnt')&&o.A!=null?`OEE ${Math.round(o.A*o.P*o.Q*100)}%`:anySeen(o)?$t`有數據`:'?',anySeen(o)?'rgba(30,120,80,.92)':'rgba(60,70,78,.9)','#fff')}
   if(overlay==='flow'){const L=lineCapacity();

@@ -25,7 +25,10 @@ function playCine(phase,data,done){
   if(phase==='pre'){
     const k=ev.id,o=ev.target&&byId.get(ev.target);
     cineCaption(ev.icon,ev.title,ev.desc||ev.note,ev.tone);
-    if(k==='rush'||k==='orderUp'||k==='shortage'||k==='matUp'){dur=3;const g=gate();CINE.truck={i0:g[0]+.5,j0:N+3,i1:g[0]+.5,j1:N-1.2,kind:k};const w=wpt(g[0],N-2);cineCam(w[0],w[1]-30,1.15);sfx(k==='rush'?'alarm':k==='orderUp'?'coin':'error')}
+    if(k==='cloudDown'||k==='phishing'){dur=2.8;focus(facsOf('srv')[0],1.5);sfx(k==='cloudDown'?'alarm':'error')}
+    else if(k==='driftSpike'){dur=2.6;focus(o,1.8);sfx('error')}
+    else if(k==='ransomware'){dur=3.6;cineCam(ow[0],ow[1],fitZoom()*1.25);CINE.hitGw=(ev.hitGw||[]).map(id=>byId.get(id)).filter(Boolean);sfx(CINE.hitGw.length?'alarm':'coin')}
+    else if(k==='rush'||k==='orderUp'||k==='shortage'||k==='matUp'||k==='mixUp'){dur=3;const g=gate();CINE.truck={i0:g[0]+.5,j0:N+3,i1:g[0]+.5,j1:N-1.2,kind:k};const w=wpt(g[0],N-2);cineCam(w[0],w[1]-30,1.15);sfx(k==='rush'?'alarm':k==='orderUp'?'coin':'error')}
     else if(k==='bearing'){dur=3.4;if(ev.visible){focus(o,1.7);CINE.shake=o.id;sfx('alarm')}else{cineCam(ow[0],ow[1],fitZoom()*1.2);CINE.qs=MACHS.filter(m=>m.state==='run').map(m=>({o:m,ph:VR()*6}));sfx('error')}}
     else if(k==='netdown'){dur=3;const g=byId.get(ev.gw);if(g){focus(g,1.6);CINE.gw=g}sfx('alarm')}
     else if(k==='sensorFail'){dur=2.6;focus(o,1.8);sfx('error')}
@@ -92,7 +95,7 @@ function drawCine(c){
     if(p.clip&&!p.walk){c.save();c.translate(g[0]+6,g[1]-14);c.fillStyle='#fff';c.fillRect(-2.5,-3.5,5,6);c.strokeStyle=OL;c.lineWidth=.6;c.strokeRect(-2.5,-3.5,5,6);c.restore()}}
   if(!CINE.on)return;
   if(CINE.truck){const T=CINE.truck,e=1-Math.pow(1-Math.min(1,k*1.6),2),x=lerp(T.i0,T.i1,e),y=lerp(T.j0,T.j1,e),p=iso(x,y,.45);drawTruck(c,p[0],p[1],T.kind);
-    const lbl={rush:$t`急單 +25%`,orderUp:$t`新訂單 +12%`,shortage:$t`到貨 70%`,matUp:$t`原料 +25%`}[T.kind];if(k>.45)cineText(c,p[0],p[1]-44,lbl,17,'#fff',T.kind==='orderUp'?'rgba(47,158,90,.95)':'rgba(217,72,59,.95)')}
+    const lbl={rush:$t`急單 +25%`,orderUp:$t`新訂單 +12%`,shortage:$t`到貨 70%`,matUp:$t`原料 +25%`,mixUp:$t`多樣少量・換線 +6`}[T.kind];if(k>.45)cineText(c,p[0],p[1]-44,lbl,17,'#fff',T.kind==='orderUp'?'rgba(47,158,90,.95)':'rgba(217,72,59,.95)')}
   if(kind==='bearing'){
     if(ev.visible&&CINE.tgt){const w=wpt(CINE.tgt[0],CINE.tgt[1]);for(let n=0;n<3;n++){const r=((t*1.4+n/3)%1);c.strokeStyle=`rgba(255,80,60,${1-r})`;c.lineWidth=2.4/cam.z;c.beginPath();c.ellipse(w[0],w[1]-10,18+r*26,9+r*13,0,0,6.283);c.stroke()}
       if(t>1)cineText(c,w[0],w[1]-62,$t`振動 ${fmt(6+t*1.5,1)} mm/s ↑`,16,'#fff','rgba(240,138,36,.96)')}
@@ -105,11 +108,16 @@ function drawCine(c){
   if(kind==='defect'&&CINE.tgt){const w=wpt(CINE.tgt[0],CINE.tgt[1]);
     for(let n=0;n<5;n++){const u=((t*.6+n/5)%1),x=w[0]+20+n*4,y=w[1]-6+u*10;c.fillStyle='#c9d3d8';c.fillRect(x-3,y-3,6,4);if(n%2===0){c.strokeStyle='#d9483b';c.lineWidth=1.6;c.beginPath();c.moveTo(x-3,y-4);c.lineTo(x+3,y+2);c.moveTo(x+3,y-4);c.lineTo(x-3,y+2);c.stroke()}}
     if(t>.8)cineText(c,w[0],w[1]-60,ev.visible?$t`溫度異常 → 立即調整`:$t`不良品流出`,15,'#fff',ev.visible?'rgba(240,138,36,.96)':'rgba(217,72,59,.95)')}
+  if((kind==='cloudDown'||kind==='phishing')&&CINE.tgt&&Math.sin(time*7)>-.3){const w=wpt(CINE.tgt[0],CINE.tgt[1]);cineText(c,w[0],w[1]-64,kind==='cloudDown'?$t`☁ 雲端中斷`:$t`✉ 可疑郵件`,16,'#fff','rgba(217,72,59,.95)')}
+  if(kind==='driftSpike'&&CINE.tgt&&t>.6){const w=wpt(CINE.tgt[0],CINE.tgt[1]);cineText(c,w[0],w[1]-60,$t`讀數漂移 ↗`,15,'#fff','rgba(240,138,36,.96)')}
+  if(kind==='ransomware'&&t>.8){
+    for(const g of CINE.hitGw||[]){const w=wpt(g.i,g.j);if(Math.sin(time*8+g.id)>-.2)cineText(c,w[0],w[1]-50,$t`已加密`,14,'#fff','rgba(150,20,20,.96)')}
+    for(const f of facsOf('fw')){const w=wpt(f.i,f.j);cineText(c,w[0],w[1]-56,$t`擋下`,14,'#fff','rgba(47,158,90,.95)')}}
   if(kind==='audit'&&CINE.tgt&&t>2){const w=wpt(CINE.tgt[0],CINE.tgt[1]+1),ok=ev.tone==='good';cineText(c,w[0],w[1]-56,ok?$t`✓ 數據可追溯`:$t`✕ 缺少紀錄`,16,'#fff',ok?'rgba(47,158,90,.95)':'rgba(217,72,59,.95)')}
 }
 // ---------- 繪製（螢幕座標）：閃光 ----------
 function drawCineScreen(c){
   if(!CINE.on)return;
   if(CINE.flash>0){c.fillStyle=`rgba(235,242,255,${CINE.flash*.6})`;c.fillRect(0,0,W,H)}
-  if(CINE.kind==='netdown'){const fade=Math.min(1,CINE.t*3)*Math.min(1,(CINE.dur-CINE.t)*3);c.fillStyle=`rgba(120,20,20,${.12*fade})`;c.fillRect(0,0,W,H)}
+  if(CINE.kind==='netdown'||(CINE.kind==='ransomware'&&(CINE.hitGw||[]).length)){const fade=Math.min(1,CINE.t*3)*Math.min(1,(CINE.dur-CINE.t)*3);c.fillStyle=`rgba(120,20,20,${.12*fade})`;c.fillRect(0,0,W,H)}
 }
