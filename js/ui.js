@@ -10,6 +10,7 @@ function costHTML(cost){
 }
 function setChip(id,html,neg){const el=$('#c-'+id);el.querySelector('.v').innerHTML=html;el.classList.toggle('neg',!!neg)}
 function updateHUD(){
+  if(LV.mode){$('#date').innerHTML=`${courseOf(LV).name}<span>${$t`第 ${LV.no} 關・${LV.name}`}</span>`;return}
   const se=season(),sb=SBX();
   $('#date').innerHTML=`${dateLabel(S.turn)}<span>${$t`${LV.no?$t`第 ${LV.no} 關・`:''}${LV.name}・${se.name}季`}</span>`;
   if(sb)setChip('cash','∞',false);else{rollCash(S.cash,v=>`${fmt(v,1)}<small>M</small>`);$('#c-cash').classList.toggle('neg',S.cash<0)}
@@ -440,6 +441,18 @@ function showGoals(){
 // 進入關卡時的任務簡報
 function showBrief(hasSave){
   const L=LV;
+  if(L.mode){
+    const html=`<div class="evhead"><div class="evicon tone-warn" style="background:linear-gradient(160deg,#ffd970,#ee9b16);color:#3a2600">${ic(courseOf(L).icon)}</div><div><div class="sub">${courseOf(L).name}・${$t`第 ${L.no} 關`}・${L.tag}</div><h2>${L.name}</h2></div></div>
+    <p>${L.desc}</p>
+    <h4>${$t`這一關的重點`}</h4>
+    <ul class="steps">${(L.learn||[]).map(x=>`<li><span>${x}</span></li>`).join('')}</ul>
+    ${modeBriefHTML(L)}
+    <div class="mfoot"><button class="btn" id="bLv">${$t`${ic('i-land')}關卡選單`}</button><button class="btn pri" id="iGo">${$t`開始`}</button></div>`;
+    openModal(html,'',true);
+    $('#iGo').onclick=closeModal;
+    $('#bLv').onclick=()=>{closeModal();showLevels()};
+    return;
+  }
   const html=`<div class="evhead"><div class="evicon tone-warn" style="background:linear-gradient(160deg,#ffd970,#ee9b16);color:#3a2600">${ic(L.sandbox?'i-wrench':'i-factory')}</div><div><div class="sub">${L.sandbox?$t`測試關卡・不計成績`:$t`第 ${L.no} 關・${L.turns} 個月`}</div><h2>${L.name}</h2></div></div>
   <p>${L.desc}</p>
   ${L.goals.length?`<h4>${$t`過關目標`}</h4>${goalsHTML()}`:''}
@@ -453,13 +466,15 @@ function showBrief(hasSave){
   const nb=$('#iNew');if(nb)nb.onclick=()=>{closeModal();startLevel(L.id,true)};
 }
 function showMenu(){
-  const html=`<div class="evhead"><div class="evicon tone-neutral">${ic('i-menu')}</div><div><div class="sub">${LV.no?$t`第 ${LV.no} 關・`:''}${LV.name}・${dateLabel(S.turn)}</div><h2>${$t`選單`}</h2></div><button class="xbtn" id="mX" style="align-self:flex-start">${ic('i-x')}</button></div>
+  const html=`<div class="evhead"><div class="evicon tone-neutral">${ic('i-menu')}</div><div><div class="sub">${LV.no?$t`第 ${LV.no} 關・`:''}${LV.name}${LV.mode?'':'・'+dateLabel(S.turn)}</div><h2>${$t`選單`}</h2></div><button class="xbtn" id="mX" style="align-self:flex-start">${ic('i-x')}</button></div>
   <div class="choices">
     <button class="choice" id="mLv"><b>${$t`關卡選單`}</b><span>${$t`進度已自動儲存，可以隨時回來繼續`}</span></button>
     <button class="choice" id="mHelp"><b>${$t`本關說明`}</b><span>${$t`目標、重點與操作提示`}</span></button>
-    <button class="choice" id="mData"><b>${$t`匯出生產數據`}</b><span>${$t`下載或複製 CSV，用 Excel 或 Python 分析`}</span></button>
+    <button class="choice" id="mCourse"><b>${$t`切換課程`}</b><span>${$t`目前：${courseOf(LV).name}`}</span></button>
+    ${LV.mode&&((PROGRESS[LV.id]||{}).stars>0||ADMIN.visible)?`<button class="choice" id="mRef"><b>${LV.mode==='plc'?$t`參考解答`:$t`參考參數`}</b><span>${$t`過關後可以對照看看`}</span></button>`:''}
+    ${LV.mode?'':`<button class="choice" id="mData"><b>${$t`匯出生產數據`}</b><span>${$t`下載或複製 CSV，用 Excel 或 Python 分析`}</span></button>`}
     <button class="choice" id="mSet"><b>${$t`設定`}</b><span>${$t`音樂、音效、環境音、日夜循環、畫面風格`}</span></button>
-    <button class="choice" id="mTut"><b>${$t`重新播放新手導引`}</b><span>${$t`一步一步接上第一顆感測器`}</span></button>
+    ${LV.course==='cloud'?`<button class="choice" id="mTut"><b>${$t`重新播放新手導引`}</b><span>${$t`一步一步接上第一顆感測器`}</span></button>`:''}
     <button class="choice" id="mNew"><b>${$t`重新開始本關`}</b><span>${$t`目前進度會被覆蓋`}</span></button>
     ${ADMIN.visible?`<button class="choice" id="mAdm"><b>${$t`管理介面`}</b><span>${$t`設定開放哪些關卡`}</span></button>`:''}
   </div><div id="mConf"></div>`;
@@ -467,9 +482,11 @@ function showMenu(){
   $('#mX').onclick=closeModal;
   $('#mLv').onclick=()=>{closeModal();showLevels()};
   $('#mHelp').onclick=()=>{closeModal();showBrief(false)};
-  $('#mData').onclick=()=>showData();
+  const md=$('#mData');if(md)md.onclick=()=>showData();
+  $('#mCourse').onclick=()=>{closeModal();showCourses()};
+  const mr=$('#mRef');if(mr)mr.onclick=()=>showReference();
   $('#mSet').onclick=()=>showSettings();
-  $('#mTut').onclick=()=>{closeModal();startLevel('tutorial',true)};
+  const mt=$('#mTut');if(mt)mt.onclick=()=>{closeModal();startLevel('tutorial',true)};
   const ma=$('#mAdm');if(ma)ma.onclick=()=>{closeModal();showAdmin()};
   $('#mNew').onclick=()=>{$('#mConf').innerHTML=`<p>${$t`確定要放棄目前進度嗎？`}</p><div class="mfoot"><button class="btn" id="cN">${$t`取消`}</button><button class="btn pri" id="cY">${$t`確定重新開始`}</button></div>`;$('#cN').onclick=()=>{$('#mConf').innerHTML=''};$('#cY').onclick=()=>{closeModal();startLevel(LV.id,true)}};
 }

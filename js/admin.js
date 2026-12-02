@@ -54,7 +54,7 @@ function showAdmin(){
     <p>${ADMIN.inClaude?`${$t`這裡的設定存在共用資料庫，`}<b>${$t`所有開啟這個頁面的人`}</b>${$t`都會立即套用；只有你（擁有者或編輯者）能修改。`}`:`${$t`這裡的設定只存在`}<b>${$t`這個瀏覽器`}</b>${$t`。發布到 claude.ai 後，設定才會對所有人生效。`}`}</p>
     <p style="font-size:12.5px">${$t`「過關後開放」：上一關拿到至少一顆星（評等 C 以上）才解鎖。`}</p>
     <div class="adm-quick"><button class="btn sm" id="aAll">${$t`全部開放`}</button><button class="btn sm" id="aSeq">${$t`依序解鎖（預設）`}</button><button class="btn sm" id="aOnly">${$t`只開第 1 關與測試關卡`}</button></div>
-    <div class="adm-list">${LEVELS.map(L=>`<div class="adm-row"><div class="adm-name"><b>${L.sandbox?$t`測試關卡`:$t`第 ${L.no} 關・${L.name}`}</b><span>${L.tag}</span></div>
+    <div class="adm-list">${LEVELS.map(L=>`<div class="adm-row"><div class="adm-name"><b>${courseOf(L).short}・${L.sandbox?$t`測試關卡`:L.tutorial?L.name:$t`第 ${L.no} 關・${L.name}`}</b><span>${L.tag}</span></div>
       <div class="adm-seg" role="group" aria-label="${L.name}">${LEVEL_STATES.filter(([v])=>!(L.no<=1&&v==='seq')).map(([v,t])=>`<button data-l="${L.id}" data-v="${v}" aria-pressed="${draft[L.id]===v}">${t}</button>`).join('')}</div></div>`).join('')}</div>
     <div class="mfoot"><span class="adm-src">${ADMIN.inClaude?$t`共用設定`:$t`本機設定`}</span><button class="btn" id="aCancel">${$t`取消`}</button><button class="btn pri" id="aSave">${$t`儲存`}</button></div>`;
     const c=openModal(html,'wide',true);

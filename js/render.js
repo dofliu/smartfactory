@@ -312,7 +312,7 @@ function frame(ts){
 const RM=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function update(dt){
   for(let k=floats.length-1;k>=0;k--){floats[k].t+=dt;if(floats[k].t>1.8)floats.splice(k,1)}
-  fxUpdate(dt);cineUpdate(dt);audioUpdate();if(TUT.on)tutUpdate();
+  fxUpdate(dt);cineUpdate(dt);plcUpdate(dt);pidUpdate(dt);audioUpdate();if(TUT.on)tutUpdate();
 }
 function render(){
   const c=ctx;
@@ -324,6 +324,7 @@ function render(){
   c.drawImage(cache.cv,cache.x0,cache.y0,cache.w,cache.h);
   drawOverlays(c);
   drawObjects(c);
+  drawRig(c);drawPlant(c);
   drawGhost(c);
   drawPackets(c);
   drawBirds(c);
