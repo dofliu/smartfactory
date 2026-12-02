@@ -1,0 +1,75 @@
+// 智慧工廠 — 「順序控制與實習」關卡：I/O 表、實習設備、自動測試、參考解答
+'use strict';
+// 參考解答的精簡寫法：c 接點（X0 常開、!X1 常閉、^X0 上升沿、- 導線），o 輸出（Y0、S M0、R M0、T0 K50、C0 K5），l 往下一列的並聯位置
+function parseSol(sol){
+  return {rows:sol.map(r=>{const row=ldRow();
+    (r.c||[]).forEach((t,i)=>{row.c[i]=t==='-'?{k:'h'}:t[0]==='!'?{k:'nc',a:t.slice(1)}:t[0]==='^'?{k:'p',a:t.slice(1)}:{k:'no',a:t}});
+    if(r.o){const[a,b]=r.o.split(' ');if(a==='S'||a==='R')row.o={k:a==='S'?'set':'rst',a:b};else if(a[0]==='T')row.o={k:'tmr',a,pv:+b.slice(1)};else if(a[0]==='C')row.o={k:'cnt',a,pv:+b.slice(1)};else row.o={k:'out',a}}
+    for(const b of r.l||[])row.l[b]=true;return row})};
+}
+const truth=(a,b,out,fn,msg)=>[[0,0],[0,1],[1,0],[1,1]].flatMap(([x,y])=>[{set:a,v:x},{set:b,v:y},{wait:.2},{expect:out,v:fn(x,y),msg:$t`${msg}：A=${x}、B=${y} 時 ${out} 應該是 ${fn(x,y)?1:0}`}]);
+const PLC_LEVELS=[
+  {id:'plc1',course:'plc',no:1,mode:'plc',name:$t`基本邏輯`,tag:$t`AND・OR・NOT`,diff:1,par:4,
+    desc:$t`用三個選擇開關和三顆指示燈，認識階梯圖最基本的接點：串聯是 AND、並聯是 OR、常閉接點是 NOT。`,
+    io:{X0:$t`開關 A`,X1:$t`開關 B`,X2:$t`開關 C`,Y0:$t`AND 燈`,Y1:$t`OR 燈`,Y2:$t`NOT 燈`},
+    rig:{bench:[7,3],panel:{sw:[{a:'X0',label:'A'},{a:'X1',label:'B'},{a:'X2',label:'C'}],lamps:[{a:'Y0',label:'AND',col:'#3ccf6e'},{a:'Y1',label:'OR',col:'#ffc23d'},{a:'Y2',label:'NOT',col:'#ff4b3a'}]}},
+    learn:[$t`Y0：A 與 B 都 ON 才亮（兩個常開接點串聯）`,$t`Y1：A 或 B 任一個 ON 就亮（兩個常開接點並聯：點格子下方的小橫槓把兩列接起來）`,$t`Y2：C 是 OFF 時亮（常閉接點 ┤/├）`],
+    tests:[{name:$t`Y0＝A AND B`,steps:truth('X0','X1','Y0',(x,y)=>x&&y,'AND')},{name:$t`Y1＝A OR B`,steps:truth('X0','X1','Y1',(x,y)=>x||y,'OR')},
+      {name:$t`Y2＝NOT C`,steps:[{set:'X2',v:0},{wait:.2},{expect:'Y2',v:1,msg:$t`C 關掉時 Y2 要亮`},{set:'X2',v:1},{wait:.2},{expect:'Y2',v:0,msg:$t`C 打開時 Y2 要熄滅`}]}],
+    sol:[{c:['X0','X1'],o:'Y0'},{c:['X0'],o:'Y1',l:[0]},{c:['X1']},{c:['!X2'],o:'Y2'}]},
+  {id:'plc2',course:'plc',no:2,mode:'plc',name:$t`起動與停止`,tag:$t`自保持電路`,diff:1,par:4,
+    desc:$t`按一下起動按鈕，馬達要一直轉，直到按停止為止——按鈕放開後還能保持，靠的是「自保持」：用馬達自己的輸出接點並聯在起動按鈕旁邊。`,
+    io:{X0:$t`起動按鈕 PB1`,X1:$t`停止按鈕 PB2`,Y0:$t`馬達接觸器 MC`,Y1:$t`運轉指示燈（綠）`,Y2:$t`停止指示燈（紅）`},
+    rig:{bench:[7,3],motor:{a:'Y0'},panel:{pb:[{a:'X0',label:'START',col:'#2f9e5a'},{a:'X1',label:'STOP',col:'#d9483b'}],lamps:[{a:'Y1',label:$t`運轉`,col:'#3ccf6e'},{a:'Y2',label:$t`停止`,col:'#ff4b3a'}]}},
+    learn:[$t`起動按鈕 X0 與馬達的接點 Y0 並聯，再串上停止按鈕的常閉接點 ┤/├ X1`,$t`同時按起動與停止時，馬達要停（停止優先）`,$t`運轉燈跟著 Y0；停止燈用 Y0 的常閉接點`],
+    tests:[{name:$t`起動並自保持`,steps:[{press:'X0'},{wait:.5},{expect:'Y0',v:1,msg:$t`放開起動按鈕後，馬達要繼續轉（自保持）`},{expect:'Y1',v:1,msg:$t`馬達運轉時運轉燈 Y1 要亮`},{expect:'Y2',v:0,msg:$t`馬達運轉時停止燈 Y2 要熄滅`}]},
+      {name:$t`停止`,steps:[{press:'X0'},{wait:.5},{press:'X1'},{wait:.5},{expect:'Y0',v:0,msg:$t`按停止後馬達要停`},{expect:'Y2',v:1,msg:$t`馬達停止時停止燈 Y2 要亮`}]},
+      {name:$t`停止優先`,steps:[{set:'X0',v:1},{set:'X1',v:1},{wait:.4},{expect:'Y0',v:0,msg:$t`起動和停止同時按住時，馬達不能轉`},{set:'X0',v:0},{set:'X1',v:0}]}],
+    sol:[{c:['X0','!X1'],o:'Y0',l:[0]},{c:['Y0']},{c:['Y0'],o:'Y1'},{c:['!Y0'],o:'Y2'}]},
+  {id:'plc3',course:'plc',no:3,mode:'plc',name:$t`正反轉控制`,tag:$t`互鎖`,diff:2,par:4,
+    desc:$t`三相馬達正轉與反轉各用一個接觸器。兩個接觸器絕對不能同時吸合，否則主電路短路！用「互鎖」讓一邊運轉時另一邊按了也沒用，要先停止才能換方向。`,
+    io:{X0:$t`正轉按鈕`,X1:$t`反轉按鈕`,X2:$t`停止按鈕`,Y0:$t`正轉接觸器 MCF`,Y1:$t`反轉接觸器 MCR`},
+    rig:{bench:[7,3],motor:{fwd:'Y0',rev:'Y1'},panel:{pb:[{a:'X0',label:$t`正轉`,col:'#2f9e5a'},{a:'X1',label:$t`反轉`,col:'#3d6fa8'},{a:'X2',label:'STOP',col:'#d9483b'}]}},
+    learn:[$t`正轉、反轉各自做一個自保持電路，都串上停止按鈕的常閉接點`,$t`互鎖：正轉電路串上 Y1 的常閉接點，反轉電路串上 Y0 的常閉接點`,$t`兩個接觸器同時動作會短路，測試立刻失敗`],
+    tests:[{name:$t`正轉`,steps:[{press:'X0'},{wait:.4},{expect:'Y0',v:1,msg:$t`按正轉後要正轉並保持`},{expect:'Y1',v:0,msg:$t`正轉時反轉接觸器不能動作`}]},
+      {name:$t`互鎖`,steps:[{press:'X0'},{wait:.4},{press:'X1'},{wait:.4},{expect:'Y1',v:0,msg:$t`正轉中按反轉，反轉接觸器不能吸合（要先停止）`},{expect:'Y0',v:1,msg:$t`正轉中按反轉，應該維持正轉`}]},
+      {name:$t`停止後換方向`,steps:[{press:'X0'},{wait:.4},{press:'X2'},{wait:.4},{expect:'Y0',v:0,msg:$t`按停止後要停`},{press:'X1'},{wait:.4},{expect:'Y1',v:1,msg:$t`停止後按反轉要反轉並保持`},{press:'X0'},{wait:.4},{expect:'Y0',v:0,msg:$t`反轉中按正轉，正轉接觸器不能吸合`}]}],
+    sol:[{c:['X0','!X2','!Y1'],o:'Y0',l:[0]},{c:['Y0']},{c:['X1','!X2','!Y0'],o:'Y1',l:[0]},{c:['Y1']}]},
+  {id:'plc4',course:'plc',no:4,mode:'plc',name:$t`紅綠燈`,tag:$t`計時器`,diff:2,par:6,
+    desc:$t`運轉開關打開後，紅綠燈依序循環：綠燈 5 秒 → 黃燈 2 秒 → 紅燈 5 秒 → 回到綠燈。計時器 TMR 的設定值 K 以 0.1 秒為單位，K50 就是 5 秒。`,
+    io:{X0:$t`運轉開關`,Y0:$t`綠燈`,Y1:$t`黃燈`,Y2:$t`紅燈`},
+    rig:{bench:[7,3],traffic:{g:'Y0',y:'Y1',r:'Y2'},panel:{sw:[{a:'X0',label:$t`運轉`}]}},
+    learn:[$t`三個計時器接力：T0（綠 5 秒）到了啟動 T1（黃 2 秒），T1 到了啟動 T2（紅 5 秒）`,$t`T2 到了要讓 T0 重來：在 T0 的條件串上 T2 的常閉接點`,$t`燈號用計時器的接點組合：綠＝運轉且 T0 未到，黃＝T0 到且 T1 未到，紅＝T1 到`],
+    tests:[{name:$t`綠 → 黃 → 紅 → 綠`,steps:[{set:'X0',v:1},{wait:.2},{expect:'Y0',v:1,msg:$t`打開運轉開關後要先亮綠燈`},{hold:'Y0',v:1,t:4.5,msg:$t`綠燈要亮 5 秒`},{until:'Y1',v:1,max:.7,msg:$t`綠燈 5 秒後要換黃燈`},{expect:'Y0',v:0,msg:$t`黃燈亮時綠燈要熄滅`},{hold:'Y1',v:1,t:1.6,msg:$t`黃燈要亮 2 秒`},{until:'Y2',v:1,max:.7,msg:$t`黃燈 2 秒後要換紅燈`},{expect:'Y1',v:0,msg:$t`紅燈亮時黃燈要熄滅`},{hold:'Y2',v:1,t:4.5,msg:$t`紅燈要亮 5 秒`},{until:'Y0',v:1,max:.8,msg:$t`紅燈 5 秒後要回到綠燈（循環）`}]},
+      {name:$t`關掉運轉開關`,steps:[{set:'X0',v:1},{wait:6.5},{set:'X0',v:0},{wait:.3},{expect:'Y0',v:0,msg:$t`關掉運轉開關後燈要全熄`},{expect:'Y1',v:0,msg:$t`關掉運轉開關後燈要全熄`},{expect:'Y2',v:0,msg:$t`關掉運轉開關後燈要全熄`}]}],
+    sol:[{c:['X0','!T2'],o:'T0 K50'},{c:['T0'],o:'T1 K20'},{c:['T1'],o:'T2 K50'},{c:['X0','!T0'],o:'Y0'},{c:['T0','!T1'],o:'Y1'},{c:['T1'],o:'Y2'}]},
+  {id:'plc5',course:'plc',no:5,mode:'plc',name:$t`計數裝箱`,tag:$t`計數器`,diff:3,par:5,
+    desc:$t`輸送帶把箱子送進裝箱區，出口的光電感測器每看到一箱就計數一次。裝滿 5 箱後輸送帶自動停止、滿箱燈亮；按復歸清除計數，再按起動繼續。`,
+    io:{X0:$t`起動按鈕`,X1:$t`停止按鈕`,X2:$t`出口光電感測器`,X3:$t`復歸按鈕`,Y0:$t`輸送帶馬達`,Y1:$t`滿箱燈`},
+    rig:{bench:[8,3.2],conveyor:{motor:'Y0',len:6,speed:1.2,gap:1.6,sensors:[{a:'X2',pos:5.3}]},panel:{pb:[{a:'X0',label:'START',col:'#2f9e5a'},{a:'X1',label:'STOP',col:'#d9483b'},{a:'X3',label:'RESET',col:'#3d6fa8'}],lamps:[{a:'Y1',label:$t`滿箱`,col:'#ffb03b'}]}},
+    learn:[$t`計數器 CNT 在條件「由 OFF 變 ON」時加 1，C0 K5 數到 5 時接點動作`,$t`輸送帶的自保持電路串上 C0 的常閉接點，數滿就停`,$t`復歸用 RST C0 指令清除計數`],
+    tests:[{name:$t`起動`,steps:[{press:'X0'},{wait:.6},{expect:'Y0',v:1,msg:$t`按起動後輸送帶要轉並保持`}]},
+      {name:$t`數滿 5 箱停止`,steps:[{press:'X0'},{untilStat:'edge:X2',v:5,max:40,msg:$t`等不到第 5 箱通過感測器（輸送帶有一直轉嗎？）`},{wait:.4},{expect:'Y0',v:0,msg:$t`第 5 箱通過後輸送帶要停`},{expect:'Y1',v:1,msg:$t`數滿 5 箱時滿箱燈要亮`},{stat:'edge:X2',v:5,msg:$t`剛好 5 箱就要停`}]},
+      {name:$t`復歸後再開始`,steps:[{press:'X0'},{untilStat:'edge:X2',v:5,max:40,msg:$t`等不到第 5 箱`},{wait:.4},{press:'X3'},{wait:.3},{expect:'Y1',v:0,msg:$t`按復歸後滿箱燈要熄滅`},{press:'X0'},{wait:.5},{expect:'Y0',v:1,msg:$t`復歸後按起動，輸送帶要能再轉`}]},
+      {name:$t`停止`,steps:[{press:'X0'},{wait:2},{press:'X1'},{wait:.3},{expect:'Y0',v:0,msg:$t`按停止後輸送帶要停`}]}],
+    sol:[{c:['X0','!X1','!C0'],o:'Y0',l:[0]},{c:['Y0']},{c:['X2'],o:'C0 K5'},{c:['C0'],o:'Y1'},{c:['X3'],o:'R C0'}]},
+  {id:'plc6',course:'plc',no:6,mode:'plc',name:$t`氣壓缸順序`,tag:$t`A+ B+ A− B−`,diff:4,par:10,
+    desc:$t`兩支單動電磁閥氣壓缸（電磁閥 ON 伸出、OFF 靠彈簧縮回），每支都有縮回與伸出兩個極限開關。按一下起動，完成 A+ → B+ → A− → B− 一個循環後停止。`,
+    io:{X0:$t`起動按鈕`,X1:$t`A 缸縮回 a0`,X2:$t`A 缸伸出 a1`,X3:$t`B 缸縮回 b0`,X4:$t`B 缸伸出 b1`,Y0:$t`A 缸電磁閥`,Y1:$t`B 缸電磁閥`},
+    rig:{bench:[7,3],cyls:[{name:'A',sol:'Y0',ret:'X1',ext:'X2'},{name:'B',sol:'Y1',ret:'X3',ext:'X4'}],panel:{pb:[{a:'X0',label:'START',col:'#2f9e5a'}]}},
+    learn:[$t`用 M0～M3 當「步進」：每一步完成（碰到極限開關）就 SET 下一步`,$t`A 缸電磁閥＝第 1 步之後、第 3 步之前；B 缸電磁閥＝第 2 步之後、第 4 步之前`,$t`B 缸縮回到底（第 4 步完成）時，用 RST 把 M0～M3 全部清掉；起動用上升沿 ┤↑├，按住不放也只跑一次`],
+    tests:[{name:$t`A+ → B+ → A− → B−`,steps:[{press:'X0',hold:.2},{until:'X2',v:1,max:2,msg:$t`按起動後 A 缸要先伸出`},{expect:'X4',v:0,msg:$t`B 缸要等 A 缸伸到底才伸出`},{until:'X4',v:1,max:2.5,msg:$t`A 缸伸到底後，B 缸要伸出`},{expect:'X2',v:1,msg:$t`B 缸伸出時，A 缸要保持伸出`},{until:'X1',v:1,max:2.5,msg:$t`B 缸伸到底後，A 缸要縮回`},{expect:'X4',v:1,msg:$t`A 缸縮回時，B 缸要保持伸出`},{until:'X3',v:1,max:2.5,msg:$t`A 缸縮回後，B 缸要縮回`},{wait:1.5},{expect:'Y0',v:0,msg:$t`一個循環後要停住，不能自己再開始`},{expect:'Y1',v:0,msg:$t`一個循環後要停住`}]},
+      {name:$t`再按一次再跑一次`,steps:[{press:'X0',hold:.2},{until:'X4',v:1,max:4,msg:$t`第一個循環沒有完成`},{until:'X3',v:1,max:5,msg:$t`第一個循環沒有完成`},{wait:1.2},{press:'X0',hold:.2},{until:'X2',v:1,max:2,msg:$t`再按起動，要再跑一個循環`}]}],
+    sol:[{c:['^X0','X1','X3'],o:'S M0'},{c:['M0','X2'],o:'S M1'},{c:['M1','X4'],o:'S M2'},{c:['M2','X1'],o:'S M3'},
+      {c:['M3','X3'],o:'R M0'},{c:['M3','X3'],o:'R M1'},{c:['M3','X3'],o:'R M2'},{c:['M3','X3'],o:'R M3'},{c:['M0','!M2'],o:'Y0'},{c:['M1','!M3'],o:'Y1'}]},
+  {id:'plc7',course:'plc',no:7,mode:'plc',name:$t`分類輸送帶`,tag:$t`綜合應用`,diff:5,par:7,
+    desc:$t`高箱與矮箱混在輸送帶上。高處的光電感測器只看得到高箱；推料缸前的感測器看得到每一箱。把高箱推進側邊料箱，矮箱送到尾端。`,
+    io:{X0:$t`起動按鈕`,X1:$t`停止按鈕`,X2:$t`高箱感測器（高處）`,X3:$t`推料位置感測器`,X4:$t`推料缸伸出`,Y0:$t`輸送帶馬達`,Y1:$t`推料缸電磁閥`},
+    rig:{bench:[9,3.6],conveyor:{motor:'Y0',len:7,speed:1,gap:2.2,tallRate:.5,sensors:[{a:'X2',pos:2.5,tall:true},{a:'X3',pos:4.6}],pushers:[{sol:'Y1',pos:4.6,ext:'X4'}]},panel:{pb:[{a:'X0',label:'START',col:'#2f9e5a'},{a:'X1',label:'STOP',col:'#d9483b'}]}},
+    learn:[$t`高箱經過高處感測器時，用 SET M0 記住「下一箱要推」`,$t`箱子到推料位置（X3 上升沿）且 M0 已記住，就 SET M1 推出，同時清掉 M0`,$t`推料缸伸到底（X4）就 RST M1 讓它縮回`],
+    tests:[{name:$t`高箱推出、矮箱到底`,steps:[{queue:[1,0,1,1,0,0]},{press:'X0'},{untilStat:'resolved',v:6,max:50,msg:$t`6 箱沒有全部處理完（輸送帶有一直轉嗎？）`},{stat:'bad',v:0,msg:$t`有箱子分錯了：高箱要推進側邊料箱，矮箱要送到尾端`}]},
+      {name:$t`停止`,steps:[{press:'X0'},{wait:2},{press:'X1'},{wait:.3},{expect:'Y0',v:0,msg:$t`按停止後輸送帶要停`}]}],
+    sol:[{c:['X0','!X1'],o:'Y0',l:[0]},{c:['Y0']},{c:['X2'],o:'S M0'},{c:['^X3','M0'],o:'S M1'},{c:['M1'],o:'R M0'},{c:['M1'],o:'Y1'},{c:['X4'],o:'R M1'}]},
+];
+for(const L of PLC_LEVELS){L.map={gen:'lab',N:12,seed:55};L.noEvents=true;L.goals=[];L.turns=null}
+addLevels(PLC_LEVELS);

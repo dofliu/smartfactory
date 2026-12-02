@@ -16,6 +16,7 @@ const GOAL_DEF={
 function evalGoals(){return (LV.goals||[]).map(g=>{const d=GOAL_DEF[g.k],v=d.val();return {g,d,v,met:d.lower?v<=g.t:v>=g.t}})}
 // 評等：全部達成且現金為正 S；全部達成 A；達成 3/4 以上 B；一半以上 C；其餘 D；破產 F
 function gradeOf(){
+  if(LV.mode)return S.result?{grade:S.result.grade,stars:S.result.stars}:{grade:'—',stars:0};
   if(S.over==='bankrupt')return {grade:'F',stars:0};
   const r=evalGoals(),met=r.filter(x=>x.met).length,n=r.length||1;
   const grade=met===n?(S.cash>=0?'S':'A'):met>=n*.75?'B':met>=n*.5?'C':'D';
@@ -80,7 +81,10 @@ const LEVELS=[
     goals:[{k:'out3',t:8400},{k:'oee3',t:78},{k:'fwc',t:100},{k:'cash',t:15}],
     learn:[$t`MES 把訂單、排程與機台數據串起來：所有機台效能 +4%，稽核隨時過關`,$t`工控防火牆做網路分段：7 格內的閘道器與機房受到保護`,$t`備份讓機房被加密時能很快還原；資安訓練降低被入侵的機率`]},
 ];
+for(const l of LEVELS)l.course??='cloud';
 const LEVEL_BY_ID=Object.fromEntries(LEVELS.map(l=>[l.id,l]));
+// 其他課程的關卡（順序控制、自動控制）由各自的檔案加進來
+function addLevels(arr){for(const l of arr){LEVELS.push(l);LEVEL_BY_ID[l.id]=l}}
 let LV=LEVEL_BY_ID.blackbox;
 const MOD_DEF={fault:1};
 const MOD=k=>(LV.mod&&LV.mod[k]!=null)?LV.mod[k]:MOD_DEF[k];
@@ -95,6 +99,13 @@ function makeParcels(S,own){
   S.parcels=[];for(let py=0;py<NP;py++)for(let px=0;px<NP;px++)S.parcels.push({px,py,owned:own==='all'||(Array.isArray(own)&&own.some(([a,b])=>a===px&&b===py))});
 }
 const MAPGEN={
+  // 實驗室：一塊小地坪放實習設備，外圍一圈綠地，沒有走道
+  lab(S,P){
+    const R=mulberry32(S.seed),T=[];
+    for(let j=0;j<N;j++)for(let i=0;i<N;i++){const ring=i===0||j===0||i===N-1||j===N-1;T.push(newTile(i,j,ring?'grass':'floor',ring?.45:1,R()))}
+    S.tiles=T;for(const t of T)if(t.t==='grass'&&t.i>0&&t.j>0&&R()<.5)t.tree=1+Math.floor(R()*2);
+    makeParcels(S,'all');
+  },
   // 工廠：外圍一圈是廠區（綠地、樹、停車場），裡面是抬高的廠房地坪；每個區塊中間有一條橫向物流走道
   factory(S,P){
     const R=mulberry32(S.seed),T=[];

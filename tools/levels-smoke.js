@@ -6,11 +6,12 @@ const turns=+(process.argv[2]||3),out=path.resolve(__dirname,'out');fs.mkdirSync
 const errs=[];p.on('pageerror',e=>errs.push(e.message+' @'+(e.stack||'').split('\n')[1]));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
 await p.goto('file://'+path.resolve(__dirname,'..','index.html')+'#admin');await p.waitForTimeout(1200);
 await p.evaluate(()=>{window.__noCine=true});
-await p.evaluate(()=>window.__wft.showLevels());await p.waitForTimeout(300);
+await p.evaluate(()=>{window.__wft.setCourse('cloud');window.__wft.showLevels()});await p.waitForTimeout(300);
 await p.screenshot({path:out+'/00-levels.png'});
 // 全部開放後逐關測試
 await p.evaluate(()=>window.__wft.adminSave(Object.fromEntries(LEVELS.map(l=>[l.id,'open']))));
-const ids=await p.evaluate(()=>LEVELS.map(l=>l.id));
+// 實習課程（PLC、PID）沒有回合，用 tools/ctrl-check.js 測試
+const ids=await p.evaluate(()=>LEVELS.filter(l=>!l.mode).map(l=>l.id));
 for(const id of ids){
   await p.evaluate(id=>window.__wft.startLevel(id,true),id);await p.waitForTimeout(300);
   await p.screenshot({path:`${out}/${id}-brief.png`});

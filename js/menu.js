@@ -16,7 +16,7 @@ function levelState(L){
   const st=(ADMIN.cfg.levels||{})[L.id]||(L.no<=1?'open':'seq');
   if(st==='open')return {open:true};
   if(st==='closed')return {open:false,why:$t`管理員尚未開放`};
-  const prev=LEVELS.find(l=>l.no===L.no-1&&!l.sandbox);
+  const prev=LEVELS.find(l=>l.course===L.course&&l.no===L.no-1&&!l.sandbox&&!l.tutorial);
   if(!prev)return {open:true};
   const pr=PROGRESS[prev.id];
   return pr&&pr.stars>0?{open:true}:{open:false,why:$t`完成「${prev.name}」後開放`};
@@ -28,6 +28,7 @@ const THUMBS={};
 const THUMB_COL={grass:'#6faa48',lot:'#59626a',floor:'#a9bdb8'};
 function levelThumb(L){
   if(THUMBS[L.id])return THUMBS[L.id];
+  if(L.mode)return THUMBS[L.id]=modeThumb(L);
   const keep={S,N,NP,LV,byId,MACHS,FACS,NET};
   const cvs=document.createElement('canvas');cvs.width=360;cvs.height=190;
   try{
@@ -50,10 +51,10 @@ function levelThumb(L){
 // ---------- 關卡選單畫面 ----------
 function showLevels(){
   closeModal();tutStop();
-  const el=$('#levels');
+  const el=$('#levels'),C=COURSE_BY_ID[COURSE]||courseOf(LV);
   const card=L=>{
     const st=levelState(L),pr=PROGRESS[L.id],sv=loadSave(L.id),stars=pr?pr.stars:0;
-    const goals=(L.goals||[]).map(g=>`<span>${GOAL_DEF[g.k].name} ${g.t}${GOAL_DEF[g.k].unit==='%'?'%':' '+GOAL_DEF[g.k].unit}</span>`).join('');
+    const goals=L.mode==='plc'?L.tests.map(t=>`<span>${t.name}</span>`).join(''):L.mode==='pid'?L.specs.filter(s=>!s.bonus).map(s=>`<span>${SPEC_DEF[s.k].name} ≤ ${s.max} ${unitOf(SPEC_DEF[s.k].unit,L)}</span>`).join(''):(L.goals||[]).map(g=>`<span>${GOAL_DEF[g.k].name} ${g.t}${GOAL_DEF[g.k].unit==='%'?'%':' '+GOAL_DEF[g.k].unit}</span>`).join('');
     return `<article class="lv ${st.open?'':'locked'} ${L.sandbox?'sbx':''}" data-id="${L.id}">
       <div class="lv-map"><img src="${levelThumb(L)}" alt="${$t`${L.name}地圖縮圖`}">${st.open?'':`<div class="lv-lock">${ic('i-lock')}<span>${st.why}</span></div>`}</div>
       <div class="lv-body">
@@ -62,14 +63,14 @@ function showLevels(){
         <h3>${L.name}</h3>
         <p>${L.desc}</p>
         ${goals?`<div class="lv-goals">${goals}</div>`:''}
-        <div class="lv-meta">${L.tutorial?$t`約 3 分鐘・跟著提示操作`:L.sandbox?$t`不限回合・資金無限`:$t`${L.turns} 季・難度 ${'●'.repeat(L.diff)}${'○'.repeat(5-L.diff)}`}${pr?$t`・最佳 ${pr.grade}`:''}</div>
-        <div class="lv-act">${st.open?(sv&&!sv.over&&!L.tutorial?`<button class="btn" data-new="${L.id}">${$t`重新開始`}</button><button class="btn pri" data-go="${L.id}">${$t`繼續 ${dateLabel(sv.turn)}`}</button>`:`<button class="btn pri" data-new="${L.id}">${pr?$t`再玩一次`:$t`開始`}</button>`):`<button class="btn" disabled>${$t`尚未開放`}</button>`}</div>
+        <div class="lv-meta">${L.mode==='plc'?$t`難度 ${'●'.repeat(L.diff)}${'○'.repeat(5-L.diff)}・參考解答 ${L.par} 列`:L.mode==='pid'?$t`難度 ${'●'.repeat(L.diff)}${'○'.repeat(5-L.diff)}・${PLANTS[L.plant].name}`:L.tutorial?$t`約 3 分鐘・跟著提示操作`:L.sandbox?$t`不限回合・資金無限`:$t`${L.turns} 季・難度 ${'●'.repeat(L.diff)}${'○'.repeat(5-L.diff)}`}${pr?$t`・最佳 ${pr.grade}`:''}</div>
+        <div class="lv-act">${st.open?(sv&&!sv.over&&!L.tutorial?`<button class="btn" data-new="${L.id}">${$t`重新開始`}</button><button class="btn pri" data-go="${L.id}">${L.mode?$t`繼續`:$t`繼續 ${dateLabel(sv.turn)}`}</button>`:`<button class="btn pri" data-new="${L.id}">${pr?$t`再玩一次`:$t`開始`}</button>`):`<button class="btn" disabled>${$t`尚未開放`}</button>`}</div>
       </div></article>`;
   };
   el.innerHTML=`<div class="lv-wrap">
-    <header class="lv-head"><div class="logo">${ic('i-factory')}</div><div><h1>${$t`智慧工廠`}</h1><p>${$t`選擇關卡・雲端生產數據導論`}</p></div>
+    <header class="lv-head"><div class="logo">${ic(C.icon)}</div><div><h1>${C.name}</h1><p>${$t`智慧工廠・選擇關卡`}</p></div><button class="btn" id="lvCourse">${$t`${ic('i-menu')}切換課程`}</button>
       ${I18N_READY?`<button class="btn" id="lvLang" data-silent="1">${LANG==='en'?$raw`中文`:'English'}</button>`:''}${ADMIN.visible?`<button class="btn" id="lvAdm">${$t`${ic('i-wrench')}管理介面`}</button>`:''}${S&&!S._backdrop?`<button class="btn" id="lvBack">${$t`${ic('i-arrow')}回到 ${LV.name}`}</button>`:''}</header>
-    <div class="lv-grid">${LEVELS.map(card).join('')}</div>
+    <div class="lv-grid">${courseLevels(C.id).map(card).join('')}</div>
     <p class="lv-foot">${$t`${ADMIN.source==='shared'?$t`關卡開放設定由管理員統一管理。`:$t`關卡開放設定與過關紀錄存在這個瀏覽器。`}過關＝評等 C 以上（至少一顆星）。`}</p>
   </div>`;
   if($('#lvLang'))$('#lvLang').onclick=()=>setLang(LANG==='en'?'zh':'en');
@@ -78,6 +79,8 @@ function showLevels(){
   for(const b of el.querySelectorAll('[data-new]'))b.onclick=()=>startLevel(b.dataset.new,true);
   const a=$('#lvAdm');if(a)a.onclick=()=>showAdmin();
   const bk=$('#lvBack');if(bk)bk.onclick=hideLevels;
+  $('#lvCourse').onclick=showCourses;
+  el.scrollTop=0;
 }
 function hideLevels(){$('#levels').hidden=true;modalOpen=false}
 const levelsOpen=()=>!$('#levels').hidden;
